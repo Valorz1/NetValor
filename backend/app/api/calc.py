@@ -21,9 +21,11 @@ from app.finance import (
     payoff_date,
 )
 
+# Share the error model so 422 responses are documented in the schema.
 router = APIRouter(
     prefix="/api/calc", tags=["calculations"], responses={422: {"model": ErrorResponse}}
 )
+# Bounded so absurd amounts are rejected before any finance maths runs.
 Money = Annotated[Decimal, Field(ge=0, le=MAX_AMOUNT)]
 
 

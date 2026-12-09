@@ -64,6 +64,7 @@ def get_services(request: Request) -> Services:
 
 
 ServicesDep = Annotated[Services, Depends(get_services)]
+# auto_error=False so we raise our own 401 with the Bearer challenge header.
 _bearer = HTTPBearer(auto_error=False, description="Session token from POST /api/auth/login")
 
 
@@ -84,6 +85,7 @@ def get_current_user(
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise _unauthorised()
     token = credentials.credentials
+    # Reject oversized tokens before the session store is queried.
     if not token or len(token) > 256:
         raise _unauthorised("Invalid or expired session.")
     user_id = services.users.resolve_session(token)
@@ -104,6 +106,7 @@ def get_bearer_token(
     return credentials.credentials
 
 
+# Path user must match the session user, so one user can't reach another's data.
 def require_owner(
     current_user: CurrentUser,
     user_id: Annotated[str, Path(min_length=1, max_length=64)],

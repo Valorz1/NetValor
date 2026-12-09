@@ -70,6 +70,7 @@ def register(body: RegisterRequest, request: Request, services: ServicesDep) -> 
     enforce_rate_limit(services.auth_limiter, f"register:{client_ip(request)}")
     if not services.settings.allow_registration:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Registration is disabled.")
+    # Stops a password that just repeats the user ID.
     if body.password.casefold() == body.user_id.casefold():
         raise HTTPException(422, "Password must not be the same as the user ID.")
     try:
@@ -83,7 +84,9 @@ def register(body: RegisterRequest, request: Request, services: ServicesDep) -> 
 def login(body: LoginRequest, request: Request, services: ServicesDep) -> TokenResponse:
     """Exchange credentials for a bearer token."""
     enforce_rate_limit(services.auth_limiter, f"login-ip:{client_ip(request)}")
+    # Also limit per account, so rotating IPs can't brute-force one user.
     enforce_rate_limit(services.auth_limiter, f"login-user:{body.user_id.lower()}")
+    # Same message for unknown users and wrong passwords, so accounts can't be probed.
     if not services.users.authenticate(body.user_id, body.password):
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
@@ -117,6 +120,7 @@ async def delete_account(
 ) -> Response:
     """Permanently delete the account and all of its profiles, notes and chats."""
     enforce_rate_limit(services.auth_limiter, f"delete:{client_ip(request)}")
+    # Password checks can be slow, so run them off the event loop.
     if not await anyio.to_thread.run_sync(services.users.authenticate, user_id, body.password):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect password.")
     await anyio.to_thread.run_sync(services.users.delete_user, user_id)

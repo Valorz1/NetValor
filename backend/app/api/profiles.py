@@ -27,6 +27,7 @@ router = APIRouter(
     tags=["profile and memory"],
     responses={401: {"model": ErrorResponse}, 403: {"model": ErrorResponse}},
 )
+# Bounds the note ID path parameter before it reaches the store.
 NoteId = Annotated[str, Path(min_length=1, max_length=64)]
 
 
@@ -48,6 +49,7 @@ def get_profile(user_id: OwnerId, services: ServicesDep) -> UserProfile:
 @router.put("/api/profile/{user_id}", response_model=UserProfile)
 def put_profile(profile: UserProfile, user_id: OwnerId, services: ServicesDep) -> UserProfile:
     """Create or replace your saved financial profile."""
+    # Replaces the whole profile, so clients must send every field.
     return services.profiles.put_profile(user_id, profile)
 
 

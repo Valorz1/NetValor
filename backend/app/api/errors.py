@@ -70,9 +70,11 @@ class RequestGuardMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        # A short ID is enough for support lookups and keeps headers small.
         request_id = uuid.uuid4().hex[:16]
         scope.setdefault("state", {})["request_id"] = request_id
         headers = dict(scope.get("headers") or [])
+        # Fast path: reject on the declared size before reading any body.
         declared = headers.get(b"content-length")
         if declared is not None:
             try:
@@ -119,6 +121,7 @@ class RequestGuardMiddleware:
                     (b"referrer-policy", b"no-referrer"),
                     (b"x-frame-options", b"DENY"),
                 ]
+                # Only add a default Cache-Control; keep any a route already set.
                 existing = {name.lower() for name, _ in message.get("headers", [])}
                 if b"cache-control" not in existing:
                     extra.append((b"cache-control", b"no-store"))
@@ -126,6 +129,7 @@ class RequestGuardMiddleware:
             await send(message)
 
         await self.app(scope, limited_receive, send_with_headers)
+        # The app may have sent nothing after the cutoff, so send the 413 ourselves.
         if exceeded and not started:
             await self._reject(send, request_id)
 

@@ -125,6 +125,7 @@ async def search(
 ) -> SearchResponse:
     """Search lesson passages without generating an answer."""
     enforce_rate_limit(services.search_limiter, f"search:{client_ip(request)}")
+    # Whitespace-only queries pass min_length but have nothing to embed.
     if not q.strip():
         raise HTTPException(422, "q must not be blank.")
     try:
@@ -135,6 +136,7 @@ async def search(
             review_status=sorted(services.settings.allowed_review_statuses),
         )
     except (RetrievalError, EmbeddingError) as exc:
+        # Log the detail server-side; the client only gets a generic message.
         logger.warning("Lesson search unavailable: %s", exc)
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,

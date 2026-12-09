@@ -26,6 +26,7 @@ router = APIRouter(
     tags=["co-pilot"],
     responses={401: {"model": ErrorResponse}, 403: {"model": ErrorResponse}},
 )
+# Caps input size to bound prompt length and LLM cost.
 MAX_MESSAGE_CHARS = 2000
 ConversationId = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 
@@ -123,10 +124,12 @@ async def chat(request: ChatRequest, user_id: OwnerId, services: ServicesDep) ->
             services.conversations.exists, user_id, request.conversation_id
         ):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "That conversation wasn't found.")
+        # Reserve room for this exchange: the user message plus the answer.
         if count + 2 > MAX_MESSAGES_PER_CONVERSATION:
             raise HTTPException(
                 status.HTTP_409_CONFLICT, "This conversation is full. Please start a new one."
             )
+    # Check the concurrency gate before streaming so a busy server answers with 429.
     lease = services.chat_gate.try_acquire(user_id)
     if lease is None:
         raise HTTPException(
@@ -149,6 +152,7 @@ async def chat(request: ChatRequest, user_id: OwnerId, services: ServicesDep) ->
         finally:
             lease.release()
 
+    # The response wrapper releases the lease, covering early client disconnects.
     return _LeasedStreamingResponse(
         events(),
         lease,
