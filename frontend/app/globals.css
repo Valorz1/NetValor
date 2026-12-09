@@ -18,51 +18,64 @@ h1, h2, .logo { font-family: var(--font-serif), Georgia, serif; font-weight: 500
 .page { max-width: 1286px; margin: 0 auto; padding: 0 clamp(13px, 1.54vw, 29px) 32px; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 11px; padding-top: 43px; }
 .logo img { display: block; height: 32px; width: auto; }
-.tagline { margin: 0; color: var(--muted); font-size: 12px; }
+.tagline { margin: 0; color: var(--muted); font-size: 14px; }
 
-.main { display: grid; grid-template-columns: minmax(0, 670px) minmax(214px, 389px); justify-content: space-between; gap: 43px; padding-top: 74px; }
-.intro { padding-left: 13px; }
+.main {
+  display: grid; align-items: start; justify-content: center; column-gap: 64px; padding-top: 74px;
+  grid-template-columns: minmax(0, 670px) minmax(240px, 430px);
+  grid-template-areas: "pitch form" "chat form";
+}
+.pitch { grid-area: pitch; }
 h1 { font-size: clamp(27px, 2.68vw, 44px); line-height: 1.2; margin: 0 0 19px; }
-.lede { color: var(--muted); font-size: 15px; margin: 0 0 38px; }
+.lede { color: var(--muted); font-size: 16px; margin: 0 0 38px; }
 
-.chat { border: 1px solid #e3e3dc; border-radius: 28px; padding: 23px; display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
-.chat-head { display: flex; justify-content: space-between; align-self: stretch; font-size: 13px; color: var(--green); }
-.chat-head span { color: var(--muted); font-size: 11px; }
-.chat small { display: block; font-size: 11px; font-weight: 600; color: var(--green); margin-bottom: 4px; }
+.chat { grid-area: chat; border: 1px solid #e3e3dc; border-radius: 28px; padding: 23px; display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+.chat-head { display: flex; justify-content: space-between; align-self: stretch; font-size: 14px; color: var(--green); }
+.chat-head span { color: var(--muted); font-size: 13px; }
+.chat small { display: block; font-size: 13px; font-weight: 600; color: var(--green); margin-bottom: 4px; }
 .chat p { margin: 0; font-size: 15px; line-height: 1.5; }
-.bubble { align-self: flex-end; width: 78%; background: var(--bubble); border-radius: 18px; padding: 11px 17px 20px; margin: 15px 0 21px; }
+.bubble { align-self: flex-end; width: 78%; background: var(--bubble); border-radius: 18px; padding: 14px 17px; margin: 15px 0 21px; }
 .reply { margin-bottom: 25px; }
-.pill { background: var(--pill); color: var(--green); border-radius: 999px; padding: 8px 13px; font-size: 12px; margin-bottom: 20px; }
-.source { border: 1px solid #e3e3dc; border-radius: 8px; padding: 6px 9px; font-size: 12px; color: var(--green); }
+.pill { background: var(--pill); color: var(--green); border-radius: 999px; padding: 8px 13px; font-size: 13px; margin-bottom: 20px; }
+.source { border: 1px solid #e3e3dc; border-radius: 8px; padding: 6px 9px; font-size: 13px; color: var(--green); }
 
-.form-col { padding-top: 0; }
+/* Card keeps the form visible against the page; sticky keeps it in view beside the taller left column. */
+.form-col { grid-area: form; position: sticky; top: 24px; background: #fdfdfb; border: 1px solid #e3e3dc; border-radius: 18px; padding: 26px; }
 h2 { font-size: 29px; margin: 0 0 15px; }
-.sub { color: var(--muted); font-size: 13px; margin: 0 0 38px; }
+.sub { color: var(--muted); font-size: 15px; margin: 0 0 38px; }
 form { display: flex; flex-direction: column; gap: 15px; }
-label { display: flex; flex-direction: column; gap: 9px; font-size: 13px; font-weight: 500; }
+label, .field { display: flex; flex-direction: column; gap: 9px; font-size: 14px; font-weight: 500; }
 input {
   width: 100%; height: 47px; padding: 0 13px; font: inherit; font-weight: 400;
-  background: transparent; border: 1px solid var(--line); border-radius: 6px; color: var(--text);
+  background: #fff; border: 1px solid var(--line); border-radius: 6px; color: var(--text);
 }
 input::placeholder { color: var(--muted); }
 input:focus-visible, .cta:focus-visible, .pw button:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .pw { position: relative; display: block; }
-.pw input { padding-right: 60px; }
-.pw button { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); background: none; border: 0; padding: 7px 8px; font: inherit; font-size: 11px; font-weight: 600; color: var(--green); cursor: pointer; }
-.hint { font-size: 11px; font-weight: 400; color: var(--muted); margin-top: -3px; }
-.cta { height: 47px; margin-top: 8px; border: 0; border-radius: 6px; background: var(--green); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.cta:hover { background: #17432f; }
-.login { font-size: 13px; color: var(--muted); margin: 24px 0 19px; }
+.pw input { padding-right: 76px; }
+.pw button { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); background: none; border: 0; padding: 12px 14px; font: inherit; font-size: 14px; font-weight: 600; color: var(--green); cursor: pointer; }
+.hint { font-size: 13px; font-weight: 400; color: var(--muted); margin-top: -3px; }
+.ok { color: var(--green); font-weight: 600; }
+.error { font-size: 13px; font-weight: 500; color: #b3261e; margin-top: -3px; }
+input[aria-invalid="true"] { border-color: #b3261e; }
+.form-error { margin: 0; padding: 10px 12px; font-size: 14px; color: #8c1d18; background: #fbeceb; border: 1px solid #e8b7b3; border-radius: 6px; }
+.cta { height: 48px; margin-top: 8px; border: 0; border-radius: 6px; background: var(--green); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.cta:hover:not(:disabled) { background: #17432f; }
+.cta:disabled { opacity: 0.7; cursor: progress; }
+.login { font-size: 14px; color: var(--muted); margin: 24px 0 19px; }
 .login a { font-weight: 600; }
-.privacy { font-size: 11px; color: var(--muted); margin: 0; }
+.privacy { font-size: 13px; color: var(--muted); margin: 0; }
 
 @media (max-width: 1000px) {
   .top { padding-top: 21px; flex-direction: column; align-items: flex-start; }
-  .main { grid-template-columns: 1fr; padding-top: 32px; gap: 32px; }
-  .intro { padding-left: 0; }
-  .form-col { order: -1; }
-  .lede { font-size: 12px; }
+  .main { grid-template-columns: 1fr; grid-template-areas: "pitch" "form" "chat"; padding-top: 32px; row-gap: 32px; }
+  .form-col { position: static; padding: 18px; }
+  .lede { font-size: 15px; margin-bottom: 0; }
   .chat { padding: 13px; }
-  .chat p { font-size: 12px; }
+  .chat p { font-size: 14px; }
   .bubble { width: 100%; }
+}
+
+@media (max-width: 600px) {
+  .tagline { display: none; }
 }
