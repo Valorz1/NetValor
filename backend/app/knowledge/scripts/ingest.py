@@ -19,6 +19,7 @@ class DocumentEmbedder(Protocol):
     def embed_documents(self, title: str, texts: list[str]) -> list[list[float]]: ...
 
 
+# Return the names of the given Chroma collections.
 def _collection_names(collections: Sequence[Any]) -> set[str]:
     return {str(getattr(collection, "name", collection)) for collection in collections}
 

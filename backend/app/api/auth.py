@@ -31,6 +31,7 @@ class RegisterRequest(BaseModel):
     user_id: str = Field(pattern=USER_ID_PATTERN, examples=["alex"])
     password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)
 
+    # Reject passwords with too few different characters.
     @field_validator("password")
     @classmethod
     def _not_trivial(cls, value: str) -> str:
@@ -104,6 +105,7 @@ def logout(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+# Return the user ID that the current session belongs to.
 @router.get("/me", response_model=UserResponse)
 def me(user_id: CurrentUser) -> UserResponse:
     return UserResponse(user_id=user_id)

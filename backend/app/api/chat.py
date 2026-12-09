@@ -72,6 +72,7 @@ class ConversationDetail(BaseModel):
     messages: list[StoredMessage]
 
 
+# Format one Server-Sent Events message.
 def sse_event(event: str, data: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data, default=str, ensure_ascii=False)}\n\n"
 
@@ -83,10 +84,12 @@ class _LeasedStreamingResponse(StreamingResponse):
     streaming starts, so the lease is released around the whole response.
     """
 
+    # Keep the lease so it can be released when the response ends.
     def __init__(self, content: AsyncIterator[str], lease: Lease, **kwargs: Any) -> None:
         super().__init__(content, **kwargs)
         self._lease = lease
 
+    # Run the response, then release the lease however it ends.
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         try:
             await super().__call__(scope, receive, send)
@@ -133,6 +136,7 @@ async def chat(request: ChatRequest, user_id: OwnerId, services: ServicesDep) ->
         )
     service = services.chat_service()
 
+    # Yield the answer events, and release the concurrency slot when finished.
     async def events() -> AsyncIterator[str]:
         try:
             async for event in service.stream(

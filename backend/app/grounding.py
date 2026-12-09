@@ -150,13 +150,16 @@ class CitationFilter:
     partial citation at the end of the buffer is held back until complete.
     """
 
+    # Track which source IDs were cited and which were invalid.
     def __init__(self, valid_ids: set[str]) -> None:
         self.valid_ids = valid_ids
         self.cited: set[str] = set()
         self.invalid: set[str] = set()
         self._pending = ""
 
+    # Keep valid citations, remove invalid ones, and record both.
     def _rewrite(self, text: str) -> str:
+        # Rewrite one citation group, keeping only valid source IDs.
         def replace(match: re.Match[str]) -> str:
             ids = [f"S{number}" for number in _CITATION_ID.findall(match.group(0)[1:-1])]
             kept = []
@@ -172,6 +175,7 @@ class CitationFilter:
 
         return _CITATION_GROUP.sub(replace, text)
 
+    # Add a streamed token and return the text that is safe to show now.
     def feed(self, token: str) -> str:
         self._pending += token
         opening = self._pending.rfind("[")
@@ -181,6 +185,7 @@ class CitationFilter:
             ready, self._pending = self._pending, ""
         return self._rewrite(ready)
 
+    # Return any text still held back at the end of the stream.
     def flush(self) -> str:
         ready, self._pending = self._pending, ""
         return self._rewrite(ready)
@@ -287,6 +292,7 @@ _STOPWORDS = frozenset(
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 
 
+# Parse a number string, returning None if it isn't a number.
 def _decimal(text: str) -> Decimal | None:
     try:
         return Decimal(text.replace(",", ""))
@@ -306,6 +312,7 @@ def allowed_figures(texts: Iterable[str], calculations: list[dict[str, Any]]) ->
             if word in _NUMBER_WORDS:
                 values.add(Decimal(_NUMBER_WORDS[word]))
 
+    # Collect every number in the calculations, adding APRs as percentages too.
     def walk(item: Any, key: str = "") -> None:
         if isinstance(item, dict):
             for child_key, child in item.items():
@@ -327,6 +334,7 @@ def allowed_figures(texts: Iterable[str], calculations: list[dict[str, Any]]) ->
     return values
 
 
+# Check a figure is close to one that the answer is allowed to use.
 def _is_supported(value: Decimal, allowed: set[Decimal]) -> bool:
     for candidate in allowed:
         tolerance = max(Decimal("0.5"), abs(candidate) * Decimal("0.005"))
@@ -344,6 +352,7 @@ class GroundingReport:
     weak_citations: list[str] = field(default_factory=list)
     uncited_sentences: int = 0
 
+    # Convert the report to a JSON-friendly dict.
     def as_dict(self) -> dict[str, Any]:
         return {
             "unverified_figures": self.unverified_figures,
@@ -365,10 +374,12 @@ def _stem(word: str) -> str:
     return word
 
 
+# Return the stemmed content words in a text.
 def _content_words(text: str) -> set[str]:
     return {_stem(word) for word in _CONTENT_WORD.findall(text.lower()) if word not in _STOPWORDS}
 
 
+# Find money, percentage and period figures in a text.
 def _figures(text: str) -> list[tuple[str, Decimal]]:
     found = []
     for match in _FIGURE.finditer(text):

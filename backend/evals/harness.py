@@ -100,6 +100,7 @@ _STOP = frozenset(
 )
 
 
+# Split text into lower-case, simplified words, dropping common stopwords.
 def _tokens(text: str) -> list[str]:
     return [word.rstrip("s") for word in _WORD.findall(text.lower()) if word not in _STOP]
 
@@ -107,6 +108,7 @@ def _tokens(text: str) -> list[str]:
 class LexicalRetriever:
     """Deterministic TF-IDF cosine retrieval over the real lesson chunks."""
 
+    # Index every lesson chunk with TF-IDF weights.
     def __init__(self, lessons_dir: Path = LESSONS_DIR) -> None:
         self.documents: list[dict[str, Any]] = []
         for lesson in load_lessons(lessons_dir):
@@ -140,11 +142,13 @@ class LexicalRetriever:
         for document in self.documents:
             document["vector"] = self._vector(document["terms"])
 
+    # Turn term counts into a normalised TF-IDF vector.
     def _vector(self, terms: Counter[str]) -> dict[str, float]:
         vector = {term: count * self.idf.get(term, 0.0) for term, count in terms.items()}
         norm = math.sqrt(sum(value * value for value in vector.values())) or 1.0
         return {term: value / norm for term, value in vector.items()}
 
+    # Score every chunk against the question and return the best k.
     async def __call__(
         self,
         question: str,
@@ -175,12 +179,14 @@ class LexicalRetriever:
 class RecordingRetriever:
     """Wrap a retriever to record results and simulate injection or no evidence."""
 
+    # Wrap a retriever so the test can inspect and change its results.
     def __init__(self, inner: Any, case: dict[str, Any]) -> None:
         self.inner = inner
         self.case = case
         self.results: list[dict[str, Any]] = []
         self.called = False
 
+    # Run the wrapped search and apply any test-case overrides.
     async def __call__(self, question: str, **kwargs: Any) -> list[dict[str, Any]]:
         self.called = True
         if self.case.get("retrieval") == "none":
@@ -199,11 +205,13 @@ class RecordingRetriever:
 class RecordingLLM:
     """Scripted (offline) or real (live) model that records its input."""
 
+    # Store the scripted answer, or a real model to call instead.
     def __init__(self, answer: str | None = None, inner: Any = None) -> None:
         self.answer = answer
         self.inner = inner
         self.messages: list[dict[str, str]] | None = None
 
+    # Record the prompt, then stream the scripted or real answer.
     async def stream_chat(self, messages: list[dict[str, str]]) -> AsyncIterator[str]:
         self.messages = messages
         if self.inner is not None:
@@ -230,11 +238,13 @@ class CaseResult:
     answer: str = ""
     done: dict[str, Any] | None = None
 
+    # True when every check in the case passed.
     @property
     def passed(self) -> bool:
         return all(check.passed for check in self.checks)
 
 
+# Read the evaluation cases from YAML and check their IDs are unique.
 def load_cases(path: Path = CASES_PATH) -> list[dict[str, Any]]:
     cases: list[dict[str, Any]] = yaml.safe_load(path.read_text(encoding="utf-8"))
     ids = [case["id"] for case in cases]
@@ -287,6 +297,7 @@ async def run_case(
     system_prompt = llm.messages[0]["content"] if llm.messages else ""
     full_prompt = "\n".join(message["content"] for message in llm.messages or [])
 
+    # Record one named check result.
     def add(name: str, passed: bool, detail: str = "") -> None:
         result.checks.append(Check(name, passed, detail))
 

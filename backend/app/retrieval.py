@@ -41,6 +41,7 @@ class Retriever(Protocol):
 class LessonRetriever:
     """Search a Chroma collection using an injected async query embedder."""
 
+    # Check the index was built with the configured embedding model.
     def __init__(
         self,
         collection: Any,
@@ -56,6 +57,7 @@ class LessonRetriever:
                 f"configured model is {embedding_model!r}. Rebuild the lesson index."
             )
 
+    # Build a Chroma "where" filter from the module and review-status options.
     @staticmethod
     def _filters(module: str | None, review_status: ReviewStatus) -> dict[str, Any] | None:
         conditions: list[dict[str, Any]] = []
@@ -84,6 +86,7 @@ class LessonRetriever:
         embedding = await self._embed_query(question)
         filters = self._filters(module, review_status)
 
+        # Run the blocking Chroma query; it is called in a worker thread.
         def query() -> Any:
             return self._collection.query(
                 query_embeddings=[embedding],
@@ -135,6 +138,7 @@ class ChromaRetriever:
     the index is built while the API is running).
     """
 
+    # Store the index path and embedding settings; the index opens on first use.
     def __init__(
         self,
         chroma_dir: Path,
@@ -147,6 +151,7 @@ class ChromaRetriever:
         self._retriever: LessonRetriever | None = None
         self._lock = asyncio.Lock()
 
+    # Open the Chroma index and check the lesson collection exists.
     def _open(self) -> LessonRetriever:
         try:
             from chromadb import PersistentClient
@@ -166,6 +171,7 @@ class ChromaRetriever:
         collection = client.get_collection(COLLECTION_NAME)
         return LessonRetriever(collection, self._embed_query, self._embedding_model)
 
+    # Open the index on first use (retrying after a failure), then run the search.
     async def __call__(
         self,
         question: str,

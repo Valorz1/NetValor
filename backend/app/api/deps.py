@@ -38,6 +38,7 @@ class Services:
     chat_gate: ConcurrencyGate
     http_client: httpx.AsyncClient | None = None
 
+    # Build a chat service wired to this app's stores and settings.
     def chat_service(self) -> ChatService:
         settings = self.settings
         return ChatService(
@@ -56,6 +57,7 @@ class Services:
         )
 
 
+# Fetch the shared services object stored on the app.
 def get_services(request: Request) -> Services:
     services: Services = request.app.state.services
     return services
@@ -65,6 +67,7 @@ ServicesDep = Annotated[Services, Depends(get_services)]
 _bearer = HTTPBearer(auto_error=False, description="Session token from POST /api/auth/login")
 
 
+# Build a 401 error that includes the Bearer challenge header.
 def _unauthorised(detail: str = "Authentication required.") -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -92,6 +95,7 @@ def get_current_user(
 CurrentUser = Annotated[str, Depends(get_current_user)]
 
 
+# Return the raw bearer token, or reject with 401 if none was sent.
 def get_bearer_token(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
 ) -> str:
@@ -121,6 +125,7 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+# Count this request; raise 429 with Retry-After if the limit is exceeded.
 def enforce_rate_limit(limiter: RateLimiter, key: str) -> None:
     retry_after = limiter.hit(key)
     if retry_after is not None:

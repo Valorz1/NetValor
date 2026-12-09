@@ -21,6 +21,7 @@ class ErrorResponse(BaseModel):
     detail: str
 
 
+# Return a 422 that lists only the field locations and messages.
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     # Echoing submitted values back (FastAPI's default) could repeat
     # passwords or financial details into logs and proxies; send only
@@ -37,6 +38,7 @@ async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
 
+# Log an unexpected crash and return a generic 500 with a reference ID.
 async def _unhandled_error(request: Request, exc: Exception) -> JSONResponse:
     request_id = getattr(request.state, "request_id", "unknown")
     logger.exception("Unhandled error (request %s)", request_id)
@@ -46,6 +48,7 @@ async def _unhandled_error(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+# Register the validation and catch-all error handlers on the app.
 def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(Exception, _unhandled_error)
@@ -57,10 +60,12 @@ class RequestGuardMiddleware:
     Implemented as plain ASGI so it doesn't buffer streaming responses.
     """
 
+    # Store the wrapped app and the maximum request body size.
     def __init__(self, app: ASGIApp, max_body_bytes: int) -> None:
         self.app = app
         self.max_body_bytes = max_body_bytes
 
+    # Tag each HTTP request with an ID, enforce the body size limit, and add security headers.
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
@@ -82,6 +87,7 @@ class RequestGuardMiddleware:
         exceeded = False
         started = False
 
+        # Count request body bytes as they arrive and cut off oversized bodies.
         async def limited_receive() -> Message:
             # A chunked body with no Content-Length is counted as it arrives.
             # Once over the limit the app sees a disconnect, and whatever it
@@ -97,6 +103,7 @@ class RequestGuardMiddleware:
                     return {"type": "http.disconnect"}
             return message
 
+        # Add the request ID and security headers to each response.
         async def send_with_headers(message: Message) -> None:
             nonlocal started
             if exceeded:
@@ -122,6 +129,7 @@ class RequestGuardMiddleware:
         if exceeded and not started:
             await self._reject(send, request_id)
 
+    # Send a 413 "request body is too large" response.
     @staticmethod
     async def _reject(send: Send, request_id: str) -> None:
         body = b'{"detail":"Request body is too large."}'

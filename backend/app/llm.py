@@ -21,6 +21,7 @@ class LLMError(RuntimeError):
 class OllamaChatClient:
     """Stream chat responses from Ollama over a shared async HTTP client."""
 
+    # Store the Ollama address, model and generation settings.
     def __init__(
         self,
         base_url: str = "http://localhost:11434",

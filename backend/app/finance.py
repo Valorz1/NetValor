@@ -45,6 +45,7 @@ NonPayoffReason = Literal["payment_does_not_cover_interest", "exceeds_max_term"]
 Number = Decimal | int | float | str
 
 
+# Convert a number to a finite Decimal, or raise ValueError.
 def _decimal(value: Number, name: str) -> Decimal:
     if isinstance(value, bool):
         raise ValueError(f"{name} must be a finite number.")
@@ -57,6 +58,7 @@ def _decimal(value: Number, name: str) -> Decimal:
     return amount
 
 
+# Check a money amount is in range and round it to the penny.
 def _money(value: Number, name: str) -> Decimal:
     amount = _decimal(value, name)
     if amount < 0:
@@ -66,6 +68,7 @@ def _money(value: Number, name: str) -> Decimal:
     return amount.quantize(PENNY, rounding=ROUND_HALF_UP)
 
 
+# Check an APR is a fraction between 0 and 1.
 def _apr(value: Number) -> Decimal:
     rate = _decimal(value, "apr")
     if rate < 0 or rate > 1:
@@ -73,6 +76,7 @@ def _apr(value: Number) -> Decimal:
     return rate
 
 
+# Work out one month's interest, rounded to the penny.
 def _monthly_interest(balance: Decimal, rate: Decimal) -> Decimal:
     return (balance * rate / 12).quantize(PENNY, rounding=ROUND_HALF_UP)
 

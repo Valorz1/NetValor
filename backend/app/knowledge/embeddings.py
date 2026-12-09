@@ -16,14 +16,17 @@ class EmbeddingError(RuntimeError):
     """Raised when Ollama cannot produce a valid embedding response."""
 
 
+# Add the document prefix (with the lesson title) to each chunk.
 def _document_inputs(title: str, texts: list[str]) -> list[str]:
     return [f"title: {title} | text: {text}" for text in texts]
 
 
+# Add the question prefix to a search query.
 def _query_input(question: str) -> str:
     return f"task: question answering | query: {question}"
 
 
+# Check Ollama's reply has the expected vectors and return them as floats.
 def _vectors(payload: Any, expected: int) -> list[list[float]]:
     vectors = payload.get("embeddings") if isinstance(payload, dict) else None
     if (
@@ -41,6 +44,7 @@ def _vectors(payload: Any, expected: int) -> list[list[float]]:
 class OllamaEmbeddings:
     """Create prefixed embeddings through Ollama's HTTP API."""
 
+    # Store the model name, Ollama address, timeout and optional HTTP client.
     def __init__(
         self,
         model: str = "embeddinggemma-2:270m",

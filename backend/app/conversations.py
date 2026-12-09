@@ -27,6 +27,7 @@ class ConversationFullError(ValueError):
     """Raised when a conversation has reached its message limit."""
 
 
+# Make sure a conversation ID contains only safe characters.
 def validate_conversation_id(conversation_id: str) -> str:
     if not _CONVERSATION_ID.fullmatch(conversation_id):
         raise ValueError("conversation_id may contain only letters, numbers, '_' and '-'.")
@@ -36,14 +37,17 @@ def validate_conversation_id(conversation_id: str) -> str:
 class ConversationStore:
     """Store conversations and their messages in SQLite."""
 
+    # Store the database and the cipher used to protect message text.
     def __init__(self, database: Database, cipher: Cipher | None = None) -> None:
         self._db = database
         self._cipher = cipher or PlaintextCipher()
 
+    # Make a new random conversation ID.
     @staticmethod
     def create_id() -> str:
         return str(uuid4())
 
+    # Check whether the user owns this conversation.
     def exists(self, user_id: str, conversation_id: str) -> bool:
         with self._db.connect() as connection:
             row = connection.execute(
@@ -152,6 +156,7 @@ class ConversationStore:
                 "UPDATE conversations SET updated_at = ? WHERE id = ?", (now, conversation_id)
             )
 
+    # Count the messages in one of the user's conversations.
     def message_count(self, user_id: str, conversation_id: str) -> int:
         with self._db.connect() as connection:
             row = connection.execute(
@@ -161,6 +166,7 @@ class ConversationStore:
             ).fetchone()
         return int(row[0])
 
+    # Delete one of the user's conversations and its messages.
     def delete(self, user_id: str, conversation_id: str) -> None:
         with self._db.connect() as connection:
             cursor = connection.execute(

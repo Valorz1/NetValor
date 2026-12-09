@@ -29,6 +29,7 @@ from app.security import MIN_PASSWORD_LENGTH, build_cipher, generate_encryption_
 from app.users import UserExistsError, UserStore
 
 
+# Open the database and build the user, profile and conversation stores.
 def _stores(settings: Settings) -> tuple[UserStore, ProfileStore, ConversationStore]:
     database = Database(settings.resolve(settings.database_path))
     database.initialise()
@@ -43,6 +44,7 @@ def _stores(settings: Settings) -> tuple[UserStore, ProfileStore, ConversationSt
     )
 
 
+# Read a new password (or NETVALOR_PASSWORD) and check its length and match.
 def _read_password() -> str:
     password = os.environ.get("NETVALOR_PASSWORD") or getpass.getpass("New password: ")
     if len(password) < MIN_PASSWORD_LENGTH:
@@ -98,6 +100,7 @@ def import_json(
     return counts
 
 
+# Parse the command line and run the chosen admin command.
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commands = parser.add_subparsers(dest="command", required=True)

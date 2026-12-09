@@ -29,10 +29,12 @@ MIN_PASSWORD_LENGTH = 12
 MAX_PASSWORD_LENGTH = 128
 
 
+# Encode bytes as URL-safe base64 with the padding removed.
 def _b64(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
 
 
+# Decode URL-safe base64 that may be missing its padding.
 def _unb64(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
@@ -109,9 +111,11 @@ class PlaintextCipher:
     that a missing key fails loudly instead of returning ciphertext.
     """
 
+    # Store the text unchanged.
     def encrypt(self, plaintext: str) -> str:
         return plaintext
 
+    # Return the text, but refuse if it is encrypted and no key is configured.
     def decrypt(self, stored: str) -> str:
         if stored.startswith(_ENCRYPTED_PREFIX):
             raise DecryptionError(
@@ -123,6 +127,7 @@ class PlaintextCipher:
 class FernetCipher:
     """Authenticated symmetric encryption with support for key rotation."""
 
+    # Build the cipher from one or more Fernet keys (the first encrypts).
     def __init__(self, keys: list[str]) -> None:
         if not keys:
             raise ValueError("At least one encryption key is required.")
@@ -134,10 +139,12 @@ class FernetCipher:
                 "(generate one with `python -m app.cli generate-key`)."
             ) from exc
 
+    # Encrypt the text with the first key and add the format prefix.
     def encrypt(self, plaintext: str) -> str:
         token = self._fernet.encrypt(plaintext.encode("utf-8"))
         return _ENCRYPTED_PREFIX + token.decode("ascii")
 
+    # Decrypt prefixed data; older unencrypted values are returned as they are.
     def decrypt(self, stored: str) -> str:
         if not stored.startswith(_ENCRYPTED_PREFIX):
             # Data written before encryption was enabled remains readable;

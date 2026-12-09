@@ -47,6 +47,7 @@ class ReadinessResponse(BaseModel):
     lessons: int
 
 
+# Set the log format and level for the app's loggers.
 def _configure_logging(level: str) -> None:
     logging.basicConfig(
         level=level,
@@ -138,6 +139,7 @@ def create_app(
     settings = settings or get_settings()
     _configure_logging(settings.log_level)
 
+    # Build the services on startup and close the HTTP client on shutdown.
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         http_client = None
@@ -210,6 +212,7 @@ def create_app(
 _default_app: FastAPI | None = None
 
 
+# Build the app the first time the module's `app` attribute is read.
 def __getattr__(name: str) -> FastAPI:
     # `uvicorn app.main:app` builds the app lazily, so importing this module
     # (for example in tests) doesn't read the environment or create files.

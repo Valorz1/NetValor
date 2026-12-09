@@ -197,6 +197,7 @@ def is_personal_question(text: str) -> bool:
     return bool(_PERSONAL.search(text) or _CALC_INTENT.search(text))
 
 
+# Split text into lower-case words.
 def _words(text: str) -> list[str]:
     return _WORD.findall(text.lower().replace("-", " "))
 
@@ -213,6 +214,7 @@ def _cue_distance(window: list[str], phrase: str, *, before: bool) -> int | None
     return best
 
 
+# Find the start and end of the clause that contains a span of text.
 def _clause_bounds(text: str, start: int, end: int) -> tuple[int, int]:
     left = 0
     for match in _CLAUSE_BREAK.finditer(text, 0, start):
@@ -222,6 +224,7 @@ def _clause_bounds(text: str, start: int, end: int) -> tuple[int, int]:
     return left, right
 
 
+# Turn a matched amount such as "2.5k" into a Decimal.
 def _parse_value(match: re.Match[str]) -> Decimal | None:
     try:
         value = Decimal(match.group("number").replace(",", "") + (match.group("decimals") or ""))
@@ -370,10 +373,12 @@ def _merge(previous: ParsedMessage, current: ParsedMessage) -> ParsedMessage:
     )
 
 
+# Format an amount as pounds, for example £2,000.
 def _money_text(value: Decimal) -> str:
     return f"£{value:,.2f}".replace(".00", "")
 
 
+# Convert a payoff result into a JSON-friendly dict.
 def _result_dict(result: DebtPayoffResult) -> dict[str, Any]:
     return {
         "months": result.months,
@@ -398,6 +403,7 @@ def _matching_debts(profile: UserProfile | None, words: set[str]) -> tuple[list[
     return matches, bool(mentioned_types)
 
 
+# Return the one amount with this role, or a problem message if there are several.
 def _single_value(amounts: list[AmountMention], role: Role) -> tuple[Decimal | None, str | None]:
     values = {amount.value for amount in amounts if amount.role == role}
     if len(values) > 1:
@@ -406,6 +412,7 @@ def _single_value(amounts: list[AmountMention], role: Role) -> tuple[Decimal | N
     return (values.pop() if values else None), None
 
 
+# Run the payoff (or extra-payment) calculation and describe its inputs and result.
 def _debt_calculation(
     *,
     name: str,
@@ -447,6 +454,7 @@ def _debt_calculation(
     }
 
 
+# Decide which debt calculation to run, or what to ask the user first.
 def _plan_debt(parsed: ParsedMessage, profile: UserProfile | None) -> CalculationPlan:
     amounts = parsed.amounts
     problems: list[str] = []
@@ -540,6 +548,7 @@ def _plan_debt(parsed: ParsedMessage, profile: UserProfile | None) -> Calculatio
 
     sources: dict[str, str] = {}
 
+    # Use the stated value if there is one, otherwise the saved profile value.
     def pick(stated: Decimal | None, saved: Decimal | None, key: str) -> Decimal | None:
         if stated is not None:
             sources[key] = "message"
@@ -613,6 +622,7 @@ def _plan_debt(parsed: ParsedMessage, profile: UserProfile | None) -> Calculatio
     )
 
 
+# Decide whether an emergency-fund check can run, or what to ask the user first.
 def _plan_savings(parsed: ParsedMessage, profile: UserProfile | None) -> CalculationPlan:
     if any(amount.role not in {"saved", "essentials"} for amount in parsed.amounts):
         return CalculationPlan(

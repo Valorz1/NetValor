@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 class RateLimiter:
     """Allow at most `limit` events per key within a sliding time window."""
 
+    # Set the allowed events per key per window; keys are tracked in memory.
     def __init__(
         self,
         limit: int,
@@ -49,6 +50,7 @@ class RateLimiter:
             events.append(now)
             return None
 
+    # Drop idle keys so the key table cannot grow without limit.
     def _prune(self, cutoff: float) -> None:
         for key in [k for k, events in self._events.items() if not events or events[-1] <= cutoff]:
             del self._events[key]
@@ -58,6 +60,7 @@ class RateLimiter:
             for key in oldest[: len(oldest) // 2]:
                 del self._events[key]
 
+    # Forget every recorded event.
     def reset(self) -> None:
         with self._lock:
             self._events.clear()
@@ -70,6 +73,7 @@ class Lease:
     _release: Callable[[], None]
     _released: bool = field(default=False)
 
+    # Give the slot back once; calling it again does nothing.
     def release(self) -> None:
         if not self._released:
             self._released = True
@@ -79,12 +83,14 @@ class Lease:
 class ConcurrencyGate:
     """Non-blocking limit on simultaneous work, overall and per user."""
 
+    # Store the overall and per-user concurrency limits.
     def __init__(self, total: int, per_user: int) -> None:
         self._total = total
         self._per_user = per_user
         self._active: dict[str, int] = {}
         self._lock = threading.Lock()
 
+    # Take a slot if there is room, or return None straight away.
     def try_acquire(self, user_id: str) -> Lease | None:
         with self._lock:
             if sum(self._active.values()) >= self._total:
@@ -94,6 +100,7 @@ class ConcurrencyGate:
             self._active[user_id] = self._active.get(user_id, 0) + 1
         return Lease(lambda: self._release(user_id))
 
+    # Free one slot held by this user.
     def _release(self, user_id: str) -> None:
         with self._lock:
             remaining = self._active.get(user_id, 0) - 1
@@ -102,6 +109,7 @@ class ConcurrencyGate:
             else:
                 self._active.pop(user_id, None)
 
+    # Number of slots in use right now.
     @property
     def active(self) -> int:
         with self._lock:

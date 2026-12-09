@@ -36,6 +36,7 @@ class Database:
     FastAPI's worker threads; SQLite connections are cheap to open.
     """
 
+    # Remember the database file path; no connection is opened yet.
     def __init__(self, path: Path) -> None:
         self.path = Path(path)
 
@@ -66,6 +67,7 @@ class Database:
         if created and os.name == "posix":
             os.chmod(self.path, 0o600)
 
+    # List migration files in order and check they are numbered 1, 2, 3...
     @staticmethod
     def _migrations() -> list[tuple[int, Path]]:
         found = []
@@ -79,6 +81,7 @@ class Database:
             raise RuntimeError("Migrations must be numbered consecutively from 0001.")
         return found
 
+    # Apply every migration newer than the schema version stored in the database.
     def _migrate(self, connection: sqlite3.Connection) -> None:
         current = connection.execute("PRAGMA user_version").fetchone()[0]
         migrations = self._migrations()
@@ -102,6 +105,7 @@ class Database:
                 connection.rollback()
                 raise
 
+    # Return the schema version stored in the database.
     def schema_version(self) -> int:
         with self.connect() as connection:
             return int(connection.execute("PRAGMA user_version").fetchone()[0])

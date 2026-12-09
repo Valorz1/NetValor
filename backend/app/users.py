@@ -19,10 +19,12 @@ class UserNotFoundError(LookupError):
 class UserStore:
     """Create users, verify passwords and manage hashed session tokens."""
 
+    # Store the database and how long a session stays valid.
     def __init__(self, database: Database, session_ttl: timedelta) -> None:
         self._db = database
         self._ttl = session_ttl
 
+    # Check whether a user ID is already registered.
     def exists(self, user_id: str) -> bool:
         with self._db.connect() as connection:
             row = connection.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone()
@@ -87,6 +89,7 @@ class UserStore:
                 return None
         return str(row["user_id"])
 
+    # Delete one session token so it can no longer be used.
     def revoke_session(self, token: str) -> None:
         with self._db.connect() as connection:
             connection.execute("DELETE FROM sessions WHERE token_hash = ?", (hash_token(token),))

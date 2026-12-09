@@ -107,10 +107,12 @@ class GoalTimelineResponse(BaseModel):
     target_date: date | None
 
 
+# Convert a calculation result object into the response model.
 def _payoff(result: object) -> DebtPayoffResponse:
     return DebtPayoffResponse.model_validate(result, from_attributes=True)
 
 
+# Turn a number of months into a payoff date, or None if unknown.
 def _month_date(months: int | None) -> date | None:
     return payoff_date(date.today(), months) if months is not None else None
 

@@ -120,10 +120,12 @@ class ChatOptions:
     max_answer_chars: int = 6000
 
 
+# Build a token, done or error event dict.
 def _event(name: str, **data: Any) -> dict[str, Any]:
     return {"event": name, "data": data}
 
 
+# Build an error event with a fixed, user-safe message.
 def _error(code: str, conversation_id: str | None = None) -> dict[str, Any]:
     data: dict[str, Any] = {"code": code, "message": ERROR_MESSAGES[code]}
     if conversation_id:
@@ -131,10 +133,12 @@ def _error(code: str, conversation_id: str | None = None) -> dict[str, Any]:
     return {"event": "error", "data": data}
 
 
+# Return the lower-case words in a text as a set.
 def _topic_tokens(text: str) -> set[str]:
     return {token.lower() for token in _TOKEN_PATTERN.findall(text)}
 
 
+# True if the two word sets share a word or a topic group.
 def _shares_topic(text_tokens: set[str], question_tokens: set[str]) -> bool:
     if text_tokens & question_tokens:
         return True
@@ -231,6 +235,7 @@ def build_messages(
 class ChatService:
     """Assemble relevant evidence and stream a safe, cited response."""
 
+    # Store the stores, retriever, model and options the pipeline needs.
     def __init__(
         self,
         profile_store: ProfileStore,
@@ -245,6 +250,7 @@ class ChatService:
         self.llm = llm
         self.options = options or ChatOptions()
 
+    # Save one question and its answer to the conversation in the database.
     async def _persist(
         self,
         user_id: str,

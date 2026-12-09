@@ -63,11 +63,13 @@ class SearchResponse(BaseModel):
     results: list[SearchResult]
 
 
+# Keep only lessons whose review status is allowed.
 def _visible(services: ServicesDep) -> list[Lesson]:
     allowed = services.settings.allowed_review_statuses
     return [lesson for lesson in services.lessons if lesson.metadata["review_status"] in allowed]
 
 
+# Pick the public index fields from a lesson's metadata.
 def _summary(lesson: Lesson) -> dict[str, object]:
     meta = lesson.metadata
     return {

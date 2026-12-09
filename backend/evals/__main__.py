@@ -16,6 +16,7 @@ from typing import Any
 from evals.harness import LexicalRetriever, load_cases, run_case, summarise
 
 
+# Load and run the cases, print a report, and return an exit code.
 async def _main(args: argparse.Namespace) -> int:
     cases = load_cases()
     if args.case:
@@ -94,6 +95,7 @@ async def _main(args: argparse.Namespace) -> int:
     return 0 if summary["passed"] == summary["cases"] else 1
 
 
+# Read the command-line options and run the evaluation.
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m evals")
     parser.add_argument("--live", action="store_true", help="Use Ollama and the Chroma index.")

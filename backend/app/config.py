@@ -79,6 +79,7 @@ class Settings(BaseSettings):
     max_history_messages: int = Field(default=6, ge=0, le=40)
     max_history_chars: int = Field(default=6000, ge=0)
 
+    # Accept CORS origins as a comma-separated string from the environment.
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -86,6 +87,7 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
 
+    # Require an http(s) URL and drop any trailing slash.
     @field_validator("ollama_url")
     @classmethod
     def _strip_url(cls, value: str) -> str:
@@ -115,6 +117,7 @@ class Settings(BaseSettings):
             raise ValueError("Unsafe production configuration: " + " ".join(problems))
         return self
 
+    # Show /docs if set explicitly, otherwise only outside production.
     @property
     def show_docs(self) -> bool:
         if self.docs_enabled is not None:
@@ -125,6 +128,7 @@ class Settings(BaseSettings):
         """Resolve a configured relative path against the backend directory."""
         return path if path.is_absolute() else BACKEND_DIR / path
 
+    # Review statuses that may be shown: drafts only when ALLOW_DRAFT is on.
     @property
     def allowed_review_statuses(self) -> frozenset[str]:
         return frozenset({"approved", "draft"} if self.allow_draft else {"approved"})

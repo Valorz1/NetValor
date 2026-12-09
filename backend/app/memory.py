@@ -119,10 +119,12 @@ def validate_user_id(user_id: str) -> str:
 class ProfileStore:
     """Persist profiles and memory notes in SQLite."""
 
+    # Store the database and the cipher used to protect personal data.
     def __init__(self, database: Database, cipher: Cipher | None = None) -> None:
         self._db = database
         self._cipher = cipher or PlaintextCipher()
 
+    # Load and decrypt a user's profile, or raise if there is none.
     def get_profile(self, user_id: str) -> UserProfile:
         with self._db.connect() as connection:
             row = connection.execute(
@@ -132,6 +134,7 @@ class ProfileStore:
             raise ProfileNotFoundError(f"Profile '{user_id}' was not found.")
         return UserProfile.model_validate_json(self._cipher.decrypt(row["data"]))
 
+    # Like get_profile, but return None when there is no profile.
     def find_profile(self, user_id: str) -> UserProfile | None:
         try:
             return self.get_profile(user_id)
@@ -150,6 +153,7 @@ class ProfileStore:
             )
         return profile
 
+    # Return all of a user's memory notes, decrypted, oldest first.
     def get_notes(self, user_id: str) -> list[MemoryNote]:
         with self._db.connect() as connection:
             rows = connection.execute(
@@ -161,6 +165,7 @@ class ProfileStore:
             for row in rows
         ]
 
+    # Save a new note, refusing if the user is already at the note limit.
     def add_note(self, user_id: str, content: str) -> MemoryNote:
         note = MemoryNote(note_id=str(uuid4()), content=content)
         now = utc_now()
@@ -179,6 +184,7 @@ class ProfileStore:
             )
         return note
 
+    # Replace the text of one of the user's notes.
     def update_note(self, user_id: str, note_id: str, content: str) -> MemoryNote:
         with self._db.connect() as connection:
             cursor = connection.execute(
@@ -189,6 +195,7 @@ class ProfileStore:
             raise ProfileNotFoundError(f"Memory note '{note_id}' was not found.")
         return MemoryNote(note_id=note_id, content=content)
 
+    # Delete one of the user's notes.
     def delete_note(self, user_id: str, note_id: str) -> None:
         with self._db.connect() as connection:
             cursor = connection.execute(
@@ -197,6 +204,7 @@ class ProfileStore:
         if cursor.rowcount == 0:
             raise ProfileNotFoundError(f"Memory note '{note_id}' was not found.")
 
+    # Delete all of the user's notes and return how many were removed.
     def delete_all_notes(self, user_id: str) -> int:
         with self._db.connect() as connection:
             cursor = connection.execute("DELETE FROM memory_notes WHERE user_id = ?", (user_id,))
