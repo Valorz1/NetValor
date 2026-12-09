@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { MAX_PASSWORD, MIN_PASSWORD, validate, type Errors } from "../../lib/validate";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
+const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export default function SignUpPage() {
   const [username, setUsername] = useState("");
@@ -75,11 +75,10 @@ export default function SignUpPage() {
 
         <section className="form-col">
           {status === "done" ? (
-            // shortcut: no auto log-in or redirect yet, there is no log-in page; link it here once it exists
             <div role="status">
               <h2>Your account is ready</h2>
               <p className="sub">
-                Welcome, {username}. Next, log in and pick your first short lesson.
+                Welcome, {username}. <a href="/log-in">Log in</a> to pick your first short lesson.
               </p>
             </div>
           ) : (
@@ -160,7 +159,7 @@ export default function SignUpPage() {
               </form>
 
               <p className="login">
-                Already have an account? Log-in is coming soon.
+                Already have an account? <a href="/log-in">Log in</a>
               </p>
               <p className="privacy">
                 Your details stay private.
