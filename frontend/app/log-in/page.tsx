@@ -27,9 +27,6 @@ export default function LogInPage() {
         body: JSON.stringify({ user_id: username, password }),
       });
       if (res.ok) {
-        const body = await res.json();
-        // shortcut: token kept in sessionStorage (readable by page scripts), no app page to send users to yet; move to an httpOnly cookie and redirect once the app exists
-        sessionStorage.setItem("netvalor_token", body.access_token);
         setPassword("");
         setStatus("done");
         return;

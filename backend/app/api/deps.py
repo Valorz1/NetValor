@@ -7,7 +7,7 @@ from typing import Annotated
 
 import httpx
 from fastapi import Depends, HTTPException, Path, Request, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
 
 from app.chat import ChatLLM, ChatOptions, ChatService
 from app.config import Settings
@@ -66,6 +66,8 @@ def get_services(request: Request) -> Services:
 ServicesDep = Annotated[Services, Depends(get_services)]
 # auto_error=False so we raise our own 401 with the Bearer challenge header.
 _bearer = HTTPBearer(auto_error=False, description="Session token from POST /api/auth/login")
+SESSION_COOKIE = "netvalor_session"
+_cookie = APIKeyCookie(name=SESSION_COOKIE, auto_error=False)
 
 
 # Build a 401 error that includes the Bearer challenge header.
@@ -77,14 +79,25 @@ def _unauthorised(detail: str = "Authentication required.") -> HTTPException:
     )
 
 
-def get_current_user(
-    services: ServicesDep,
+# The session cookie wins; the Bearer header is for non-browser clients.
+def get_session_token(
+    cookie: Annotated[str | None, Depends(_cookie)],
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-) -> str:
-    """Resolve the bearer token to a user ID, or reject the request with 401."""
+) -> str | None:
+    if cookie:
+        return cookie
     if credentials is None or credentials.scheme.lower() != "bearer":
+        return None
+    return credentials.credentials
+
+
+SessionToken = Annotated[str | None, Depends(get_session_token)]
+
+
+def get_current_user(services: ServicesDep, token: SessionToken) -> str:
+    """Resolve the session token to a user ID, or reject the request with 401."""
+    if token is None:
         raise _unauthorised()
-    token = credentials.credentials
     # Reject oversized tokens before the session store is queried.
     if not token or len(token) > 256:
         raise _unauthorised("Invalid or expired session.")
@@ -95,15 +108,6 @@ def get_current_user(
 
 
 CurrentUser = Annotated[str, Depends(get_current_user)]
-
-
-# Return the raw bearer token, or reject with 401 if none was sent.
-def get_bearer_token(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-) -> str:
-    if credentials is None:
-        raise _unauthorised()
-    return credentials.credentials
 
 
 # Path user must match the session user, so one user can't reach another's data.

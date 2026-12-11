@@ -45,14 +45,15 @@ search and the lesson list only use approved lessons unless `ALLOW_DRAFT=true`
 ### Calling the API
 
 ```powershell
-$login = Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/auth/login `
+Invoke-RestMethod -SessionVariable session -Method Post http://127.0.0.1:8000/api/auth/login `
   -ContentType "application/json" `
   -Body '{"user_id":"alex","password":"<your demo password>"}'
-$headers = @{ Authorization = "Bearer $($login.access_token)" }
+$token = $session.Cookies.GetCookies("http://127.0.0.1:8000/api/")["netvalor_session"].Value
+$headers = @{ Authorization = "Bearer $token" }
 Invoke-RestMethod http://127.0.0.1:8000/api/profile/alex -Headers $headers
 
 curl.exe -N -X POST http://127.0.0.1:8000/api/chat/alex `
-  -H "Authorization: Bearer $($login.access_token)" -H "Content-Type: application/json" `
+  -H "Authorization: Bearer $token" -H "Content-Type: application/json" `
   -d '{\"message\":\"Why does my credit card balance go down so slowly?\"}'
 ```
 
@@ -247,6 +248,8 @@ The import can be re-run safely, because existing rows are kept. Other commands:
 
 ## Breaking API changes (v0.2)
 
+* `POST /api/auth/login` returns only `user_id` and `expires_at`. The token is
+  set in the httpOnly `netvalor_session` cookie.
 * All profile, memory, chat and conversation routes need
   `Authorization: Bearer <token>` and only serve the token's own user.
 * `PUT /api/profile/{user_id}` no longer creates accounts; register first.
