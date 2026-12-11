@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import pytest
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
+from app.config import Settings
 from tests.conftest import PASSWORD, SAMPLE_PROFILE, ClientFactory, register_and_login
 
 USER_ROUTES = [
@@ -63,12 +65,65 @@ def test_register_login_me_logout(client: TestClient) -> None:
 def test_login_response_shape(client: TestClient) -> None:
     client.post("/api/auth/register", json={"user_id": "sam", "password": PASSWORD})
 
-    body = client.post("/api/auth/login", json={"user_id": "sam", "password": PASSWORD}).json()
+    response = client.post("/api/auth/login", json={"user_id": "sam", "password": PASSWORD})
 
-    assert body["token_type"] == "bearer"
-    assert body["user_id"] == "sam"
-    assert len(body["access_token"]) >= 40
-    assert body["expires_at"]
+    assert set(response.json()) == {"user_id", "expires_at"}
+    assert response.json()["user_id"] == "sam"
+    assert len(response.cookies["netvalor_session"]) >= 40
+
+
+def test_login_sets_httponly_cookie(client: TestClient) -> None:
+    client.post("/api/auth/register", json={"user_id": "sam", "password": PASSWORD})
+
+    response = client.post("/api/auth/login", json={"user_id": "sam", "password": PASSWORD})
+
+    cookie = response.headers["set-cookie"].lower()
+    ttl = Settings.model_fields["session_ttl_hours"].default * 3600
+    for part in ("httponly", "samesite=strict", "path=/api", f"max-age={ttl}"):
+        assert part in cookie
+    assert "secure" not in cookie
+    # The cookie alone authenticates.
+    assert client.get("/api/auth/me").json() == {"user_id": "sam"}
+
+
+def test_session_cookie_is_secure_in_production(make_client: ClientFactory) -> None:
+    client = make_client(
+        environment="production",
+        data_encryption_keys=Fernet.generate_key().decode(),
+        cors_origins=["https://example.com"],
+    )
+    client.post("/api/auth/register", json={"user_id": "sam", "password": PASSWORD})
+
+    response = client.post("/api/auth/login", json={"user_id": "sam", "password": PASSWORD})
+
+    assert "; secure" in response.headers["set-cookie"].lower()
+
+
+def test_logout_clears_cookie_and_revokes_session(client: TestClient) -> None:
+    client.post("/api/auth/register", json={"user_id": "sam", "password": PASSWORD})
+    login = client.post("/api/auth/login", json={"user_id": "sam", "password": PASSWORD})
+    token = login.cookies["netvalor_session"]
+
+    response = client.post("/api/auth/logout")
+
+    assert response.status_code == 204
+    assert "max-age=0" in response.headers["set-cookie"].lower()
+    assert "netvalor_session" not in client.cookies
+    old = {"Authorization": f"Bearer {token}"}
+    assert client.get("/api/auth/me", headers=old).status_code == 401
+
+
+def test_logout_clears_cookie_for_a_dead_session(client: TestClient) -> None:
+    response = client.post("/api/auth/logout", headers={"Cookie": "netvalor_session=expired"})
+
+    assert response.status_code == 204
+    assert "max-age=0" in response.headers["set-cookie"].lower()
+
+
+def test_invalid_cookie_is_rejected(client: TestClient) -> None:
+    for token in ("not-a-real-token", "x" * 300):
+        response = client.get("/api/auth/me", headers={"Cookie": f"netvalor_session={token}"})
+        assert response.status_code == 401
 
 
 def test_wrong_password_and_unknown_user_look_identical(client: TestClient) -> None:
@@ -165,7 +220,7 @@ def test_demo_user_seeded_with_configured_password(make_client: ClientFactory) -
     login = client.post(
         "/api/auth/login", json={"user_id": "alex", "password": "demo password 123"}
     )
-    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    assert login.status_code == 200
 
-    assert client.get("/api/profile/alex", headers=headers).json()["name"] == "Alex"
-    assert len(client.get("/api/memory/alex", headers=headers).json()["notes"]) == 1
+    assert client.get("/api/profile/alex").json()["name"] == "Alex"
+    assert len(client.get("/api/memory/alex").json()["notes"]) == 1

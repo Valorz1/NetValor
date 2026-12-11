@@ -2,19 +2,21 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Annotated
+from datetime import UTC, datetime
+from typing import Annotated, Literal, TypedDict
 
 import anyio
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.api.deps import (
+    SESSION_COOKIE,
     CurrentUser,
+    Services,
     ServicesDep,
+    SessionToken,
     client_ip,
     enforce_rate_limit,
-    get_bearer_token,
 )
 from app.memory import USER_ID_PATTERN
 from app.security import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
@@ -57,11 +59,26 @@ class UserResponse(BaseModel):
     user_id: str
 
 
-class TokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"  # noqa: S105 - token scheme name, not a secret
-    expires_at: datetime
+class LoginResponse(BaseModel):
     user_id: str
+    expires_at: datetime
+
+
+class _CookieSettings(TypedDict):
+    path: str
+    secure: bool
+    httponly: bool
+    samesite: Literal["strict"]
+
+
+# Setting and clearing must use the same attributes.
+def _cookie_settings(services: Services) -> _CookieSettings:
+    return {
+        "path": "/api",
+        "secure": services.settings.environment == "production",
+        "httponly": True,
+        "samesite": "strict",
+    }
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED, response_model=UserResponse)
@@ -80,9 +97,11 @@ def register(body: RegisterRequest, request: Request, services: ServicesDep) -> 
     return UserResponse(user_id=body.user_id)
 
 
-@router.post("/login", response_model=TokenResponse)
-def login(body: LoginRequest, request: Request, services: ServicesDep) -> TokenResponse:
-    """Exchange credentials for a bearer token."""
+@router.post("/login", response_model=LoginResponse)
+def login(
+    body: LoginRequest, request: Request, response: Response, services: ServicesDep
+) -> LoginResponse:
+    """Exchange credentials for a session cookie."""
     enforce_rate_limit(services.auth_limiter, f"login-ip:{client_ip(request)}")
     # Also limit per account, so rotating IPs can't brute-force one user.
     enforce_rate_limit(services.auth_limiter, f"login-user:{body.user_id.lower()}")
@@ -94,18 +113,19 @@ def login(body: LoginRequest, request: Request, services: ServicesDep) -> TokenR
             headers={"WWW-Authenticate": "Bearer"},
         )
     token, expires_at = services.users.create_session(body.user_id)
-    return TokenResponse(access_token=token, expires_at=expires_at, user_id=body.user_id)
+    max_age = round((expires_at - datetime.now(UTC)).total_seconds())
+    response.set_cookie(SESSION_COOKIE, token, max_age=max_age, **_cookie_settings(services))
+    return LoginResponse(user_id=body.user_id, expires_at=expires_at)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(
-    _user: CurrentUser,
-    services: ServicesDep,
-    token: Annotated[str, Depends(get_bearer_token)],
-) -> Response:
-    """Revoke the current session token."""
-    services.users.revoke_session(token)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+def logout(services: ServicesDep, token: SessionToken) -> Response:
+    """Revoke the current session and clear its cookie, even if already expired."""
+    if token:
+        services.users.revoke_session(token)
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+    response.delete_cookie(SESSION_COOKIE, **_cookie_settings(services))
+    return response
 
 
 # Return the user ID that the current session belongs to.

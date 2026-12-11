@@ -172,7 +172,10 @@ def register_and_login(
     assert created.status_code == 201, created.text
     response = client.post("/api/auth/login", json={"user_id": user_id, "password": password})
     assert response.status_code == 200, response.text
-    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+    token = response.cookies["netvalor_session"]
+    # The cookie wins over the header, so drop it to let tests switch users by header.
+    client.cookies.clear()
+    return {"Authorization": f"Bearer {token}"}
 
 
 SAMPLE_PROFILE: dict[str, Any] = {
