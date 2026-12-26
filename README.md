@@ -19,7 +19,7 @@ NetValor is for people who feel lost with money. You get short lessons and your 
 </div>
 
 > [!IMPORTANT]
-> **Status, November 2026:** The backend works locally and is well tested. The web interface is designed in Figma but not built yet, and the eight starter lessons still need a fact review. NetValor isn't ready for real users.
+> **Status, December 2026:** The backend works locally and is well tested. The web interface is designed in Figma and has working sign-up and log-in pages, but the main screens aren't built yet, and the eight starter lessons still need a fact review. NetValor isn't ready for real users.
 
 ---
 
@@ -84,7 +84,7 @@ There are five desktop screens. Mobile layouts are done for most of them; the Go
 | Soft accent | `#B9D19F` |
 | Secondary text | `#646C65` |
 
-Body and secondary text meet WCAG AA contrast. A full accessibility audit will happen once the frontend exists.
+Body and secondary text meet WCAG AA contrast. A full accessibility audit will happen once the main screens are built.
 
 <!-- OPTIONAL SCREENSHOT: Export a frame from Figma as assets/netvalor-preview.png,
      commit it to the repository, then uncomment the line below.
@@ -97,7 +97,7 @@ NetValor uses **retrieval-augmented generation (RAG)**. Before the model writes 
 
 ```mermaid
 flowchart TD
-    U["User asks a question"] --> UI["Next.js interface (planned)"]
+    U["User asks a question"] --> UI["Next.js interface (in progress)"]
     UI --> API["FastAPI backend"]
     API --> M["User goals and memory"]
     API --> R["Retrieve relevant lessons"]
@@ -133,7 +133,7 @@ For each question, the backend:
 | **Security** | Encrypted personal data, session tokens, rate limits | Built |
 | **Testing** | pytest, ruff, strict mypy, a custom AI evaluation suite | Built |
 | **CI** | GitHub Actions on Python 3.12 and 3.13 | Built |
-| **Frontend** | Next.js, React, TypeScript | Next up |
+| **Frontend** | Next.js, React, TypeScript | In progress: sign-up and log-in built |
 
 ## UK knowledge base
 
@@ -170,7 +170,7 @@ The evaluation suite tests these rules, including attempts to slip instructions 
 - [x] **Automated checks:** tests, linting, type checks and offline evaluation in GitHub Actions.
 - [ ] **Content:** fact-check the eight starter lessons and mark them approved.
 - [ ] **Model choice:** run the evaluation against live models and pick a default.
-- [ ] **Application:** build the Next.js app from the Figma designs, starting with the co-pilot chat page.
+- [ ] **Application:** build the rest of the Next.js app from the Figma designs, starting with the co-pilot chat page. Sign-up and log-in are done.
 - [ ] **Quality:** grow the evaluation set to 50–100 questions and test with real users.
 - [ ] **Later:** lessons beyond the basics, such as pensions and tax, plus onboarding and an accessibility audit.
 
@@ -196,7 +196,7 @@ NetValor/
 │   ├── evals/                      # Offline and live AI evaluation suite
 │   └── tests/                      # Offline pytest suite
 ├── .github/workflows/backend.yml   # Lint, type-check, test and evaluate
-├── frontend/                       # Next.js app (not started yet)
+├── frontend/                       # Next.js app (sign-up and log-in so far)
 │   ├── app/
 │   ├── components/
 │   └── lib/
@@ -206,7 +206,7 @@ NetValor/
 
 ## Getting started
 
-For now you can only run the backend. You'll need **Python 3.12+** and [Ollama](https://ollama.com/), which runs both the embedding model and the chat model on your machine. The commands are for PowerShell and start from the repository root. [`backend/README.md`](backend/README.md) covers everything else, from configuration and security to data migration. Never commit secrets or `.env` files.
+This guide covers the backend, as the web interface only has sign-up and log-in pages so far. You'll need **Python 3.12+** and [Ollama](https://ollama.com/), which runs both the embedding model and the chat model on your machine. The commands are for PowerShell and start from the repository root. [`backend/README.md`](backend/README.md) covers everything else, from configuration and security to data migration. Never commit secrets or `.env` files.
 
 ### 1. Install, test and start the API
 
@@ -270,11 +270,12 @@ python -m uvicorn app.main:app --reload
 In a third window, log in and send a test question:
 
 ```powershell
-$login = Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/auth/login `
+Invoke-RestMethod -SessionVariable session -Method Post http://127.0.0.1:8000/api/auth/login `
   -ContentType "application/json" `
   -Body '{"user_id":"alex","password":"<your DEMO_USER_PASSWORD>"}'
+$token = $session.Cookies.GetCookies("http://127.0.0.1:8000/api/")["netvalor_session"].Value
 curl.exe -N -X POST http://127.0.0.1:8000/api/chat/alex `
-  -H "Authorization: Bearer $($login.access_token)" `
+  -H "Authorization: Bearer $token" `
   -H "Content-Type: application/json" `
   -d '{\"message\":\"Why does my credit card balance go down so slowly?\"}'
 ```
